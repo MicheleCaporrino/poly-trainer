@@ -51,6 +51,7 @@ Guarda dove i colpi si incontrano.</div>
 <div class="rowline"><div class="rlabel lo" id="lblLo"></div><div class="row" id="rowLo"></div></div>
 <div id="bar"><div id="barIn"></div></div>
 <button id="toggle">▶ Play (Space)</button>
+<button id="runaway">▶ Runaway (demo)</button>
 <div id="octave"></div>
 <div id="keys"></div>
 <div id="help">
@@ -61,7 +62,7 @@ Guarda dove i colpi si incontrano.</div>
 <script>
 const PRESETS=[[3,2],[4,3],[5,2],[5,3],[5,4],[7,3],[7,4],[9,8],[8,7],[11,7]];
 let pi=0,bpm=60,playing=false,ctx=null,schedTimer=null,nextBar=0,octave=4;
-const vis=[],barQ=[],LOOKAHEAD=0.12,TICK=25;
+const vis=[],barQ=[],demoQ=[],LOOKAHEAD=0.12,TICK=25;
 const $=id=>document.getElementById(id);
 
 function ensureCtx(){
@@ -90,7 +91,8 @@ function raf(){
   if(ctx){const now=ctx.currentTime+0.02;
     while(vis.length&&vis[0].t<=now){const v=vis.shift();flash(v.row,v.idx);}
     while(barQ.length&&barQ[0].s+barQ[0].l<now)barQ.shift();
-    if(barQ.length)$('barIn').style.width=((now-barQ[0].s)/barQ[0].l)*100+'%';}
+    if(barQ.length)$('barIn').style.width=((now-barQ[0].s)/barQ[0].l)*100+'%';
+    while(demoQ.length&&demoQ[0].t<=now){const d=demoQ.shift();octave=d.o;updOct();const el=keyEls[d.s];if(el){el.classList.add('on');setTimeout(()=>el.classList.remove('on'),150);}}
   requestAnimationFrame(raf);
 }
 requestAnimationFrame(raf);
@@ -109,7 +111,7 @@ function buildRows(){
   $('ratio').innerHTML='<span class="hi">'+a+'</span>:<span class="lo">'+b+'</span>';
 }
 function updBpm(){$('bpm').textContent=bpm+' BPM';}
-function updOct(){$('octave').textContent='Ottava '+octave+' · Numpad 1-7';}
+function updOct(){$('octave').textContent='Ottava '+octave+' · Do'+octave+'–Do'+(octave+1)+' · Numpad 1-7';}
 function toggle(){
   ensureCtx();
   playing=!playing;
@@ -120,11 +122,11 @@ function toggle(){
 }
 $('toggle').addEventListener('click',()=>{toggle();$('toggle').blur();});
 
-// piano: un'ottava cromatica (7 bianchi + 5 neri), click o lettere; numpad sceglie l'ottava
-const WHITES=[0,2,4,5,7,9,11],BLACKS=[1,3,6,8,10],BLKPOS=[0,1,3,4,5];
-const WN=['Do','Re','Mi','Fa','Sol','La','Si'],BN=['Do#','Re#','Fa#','Sol#','La#'];
-const WKEYS=['A','S','D','F','G','H','J'],BKEYS=['W','E','T','Y','U'];
-const KEYMAP={KeyA:0,KeyW:1,KeyS:2,KeyE:3,KeyD:4,KeyF:5,KeyT:6,KeyG:7,KeyY:8,KeyH:9,KeyJ:10,KeyK:12};
+// piano: ottava cromatica + Do↑ (8 bianchi + 5 neri), click o lettere; numpad sceglie l'ottava
+const WHITES=[0,2,4,5,7,9,11,12],BLACKS=[1,3,6,8,10],BLKPOS=[0,1,3,4,5];
+const WN=['Do','Re','Mi','Fa','Sol','La','Si','Do↑'],BN=['Do#','Re#','Fa#','Sol#','La#'];
+const WKEYS=['A','S','D','F','G','H','J','K'],BKEYS=['W','E','T','Y','U'];
+const KEYMAP={KeyA:0,KeyW:1,KeyS:2,KeyE:3,KeyD:4,KeyF:5,KeyT:6,KeyG:7,KeyY:8,KeyH:9,KeyU:10,KeyJ:11,KeyK:12};
 const keyEls={};
 const noteFreq=s=>440*Math.pow(2,(12*(octave+1)+s-69)/12);
 function piano(s){
@@ -147,6 +149,30 @@ function piano(s){
     d.addEventListener('pointerdown',e=>{e.preventDefault();piano(BLACKS[i]);});
     keyEls[BLACKS[i]]=d;K.appendChild(d);});
 })();
+// demo Runaway: intro in Mi♭, nota per nota (ritmo approssimato)
+const RUNAWAY=[[3,4,0],[3,4,2],[3,4,4],[2,4,8],[2,4,10],[2,4,12],[2,4,14],[0,4,16],[0,4,18],[0,4,20],[8,3,24],[8,3,26],[7,3,28],[3,4,32],[3,4,34],[10,3,36,6]];
+let demoOn=false,demoNext=0,demoTimer=null,demoBus=null;const demoOscs=[];
+function stopDemo(){demoOn=false;clearInterval(demoTimer);demoQ.length=0;
+  demoOscs.forEach(o=>{try{o.stop()}catch(e){}});demoOscs.length=0;
+  if(demoBus){demoBus.disconnect();demoBus=null;}
+  $('runaway').textContent='▶ Runaway (demo)';}
+function runawayDemo(){
+  ensureCtx();
+  if(demoOn){stopDemo();return;}
+  if(playing)toggle();
+  demoOn=true;$('runaway').textContent='⏹ Stop demo';
+  demoBus=ctx.createGain();demoBus.connect(ctx.destination);
+  const U=0.25,PH=44,loop=()=>{const base=demoNext;
+    RUNAWAY.forEach(n=>{const t=base+n[2]*U,hold=(n[3]||2)*U;
+      const o=ctx.createOscillator(),g=ctx.createGain();
+      o.type='triangle';o.frequency.value=440*Math.pow(2,(12*(n[1]+1)+n[0]-69)/12);
+      g.gain.setValueAtTime(0.35,t);g.gain.exponentialRampToValueAtTime(0.0001,t+hold);
+      o.connect(g).connect(demoBus);o.start(t);o.stop(t+hold+0.02);
+      demoOscs.push(o);demoQ.push({t:t+0.02,s:n[0],o:n[1]});});
+    demoNext=base+PH*U;};
+  demoNext=ctx.currentTime+0.15;loop();demoTimer=setInterval(loop,PH*U*1000-300);
+}
+$('runaway').addEventListener('click',()=>{runawayDemo();$('runaway').blur();});
 document.addEventListener('keydown',e=>{
   if(e.ctrlKey&&e.code==='ArrowRight'){pi=(pi+1)%PRESETS.length;buildRows();e.preventDefault();return;}
   if(e.ctrlKey&&e.code==='ArrowLeft'){pi=(pi-1+PRESETS.length)%PRESETS.length;buildRows();e.preventDefault();return;}

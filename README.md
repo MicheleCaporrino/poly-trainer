@@ -17,6 +17,7 @@ Un file, zero dipendenze: Web Audio API + vanilla JS.
 | `Numpad 1-7` | seleziona l'ottava del piano |
 | click sui tasti | suona il piano |
 | `A`…`K` | suona: bianchi `A S D F G H J`, neri `W E T Y U`, `K` = Do↑ |
+| pulsante `Runaway` | demo intro: suona e evidenzia tasti e ottava |
 
 Voci: acuto (blu) = ritmo A, grave (arancio) = ritmo B, che batte il tempo (BPM).
 Il ciclo è comune: A e B completano i loro colpi nella stessa durata della barra.
@@ -42,6 +43,7 @@ Push SEMPRE prima di `exit`: il container è effimero, il token muore con lui.
 - [x] **v0.1** — motore poliritmi (10 preset), visual dots, piano numpad con ottave mobili, BPM live
 - [x] **v0.1.1** — UX: etichette A/B, barra di ciclo, tastiera visiva cliccabile
 - [x] **v0.1.2** — piano a ottava reale (bianchi+neri), numpad = ottava, lettere A-K
+- [x] **v0.1.3** — layout definitivo (U=La#, J=Si, K=Do↑) + demo Runaway
 
 ## Roadmap
 
