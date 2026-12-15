@@ -7,7 +7,7 @@ Un file, zero dipendenze: Web Audio API + vanilla JS.
 
     python -m http.server 8080   # poi http://localhost:8080
 
-## Controlli (NumLock ON)
+## Controlli
 
 | Tasto | Azione |
 |---|---|
@@ -40,6 +40,7 @@ Push SEMPRE prima di `exit`: il container è effimero, il token muore con lui.
 ## Progress
 
 - [x] **v0.1** — motore poliritmi (10 preset), visual dots, piano numpad con ottave mobili, BPM live
+- [x] **v0.1.1** — UX: etichette A/B, barra di ciclo, tastiera visiva cliccabile
 
 ## Roadmap
 
