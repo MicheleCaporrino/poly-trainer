@@ -14,9 +14,9 @@ Un file, zero dipendenze: Web Audio API + vanilla JS.
 | `Space` | play / stop |
 | `Ctrl`+`←`/`→` | ciclo preset poliritmi |
 | `↑` / `↓` | BPM ±5 |
-| `Numpad 1-9` | scala maggiore di Do |
-| `Numpad 0` | mi (ottava sopra) |
-| `Numpad +` / `Numpad -` | ottava su / giù |
+| `Numpad 1-7` | seleziona l'ottava del piano |
+| click sui tasti | suona il piano |
+| `A`…`K` | suona: bianchi `A S D F G H J`, neri `W E T Y U`, `K` = Do↑ |
 
 Voci: acuto (blu) = ritmo A, grave (arancio) = ritmo B, che batte il tempo (BPM).
 Il ciclo è comune: A e B completano i loro colpi nella stessa durata della barra.
@@ -41,6 +41,7 @@ Push SEMPRE prima di `exit`: il container è effimero, il token muore con lui.
 
 - [x] **v0.1** — motore poliritmi (10 preset), visual dots, piano numpad con ottave mobili, BPM live
 - [x] **v0.1.1** — UX: etichette A/B, barra di ciclo, tastiera visiva cliccabile
+- [x] **v0.1.2** — piano a ottava reale (bianchi+neri), numpad = ottava, lettere A-K
 
 ## Roadmap
 
