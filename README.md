@@ -1,0 +1,49 @@
+# poly-trainer
+
+Mini app per allenare i poliritmi (3:2, 4:3, 5:4, 7:4…) mentre il PC sputa fuori build e task.
+Un file, zero dipendenze: Web Audio API + vanilla JS.
+
+## Run
+
+    python -m http.server 8080   # poi http://localhost:8080
+
+## Controlli (NumLock ON)
+
+| Tasto | Azione |
+|---|---|
+| `Space` | play / stop |
+| `Ctrl`+`←`/`→` | ciclo preset poliritmi |
+| `↑` / `↓` | BPM ±5 |
+| `Numpad 1-9` | scala maggiore di Do |
+| `Numpad 0` | mi (ottava sopra) |
+| `Numpad +` / `Numpad -` | ottava su / giù |
+
+Voci: acuto (blu) = ritmo A, grave (arancio) = ritmo B, che batte il tempo (BPM).
+Il ciclo è comune: A e B completano i loro colpi nella stessa durata della barra.
+
+## Architettura (v0.1)
+
+- Scheduler lookahead: `setInterval` 25 ms, schedula 120 ms avanti su `AudioContext.currentTime` → timing preciso, niente drift.
+- Eventi visivi accodati a schedule-time (ordinati) e consumati in rAF → dots sincronizzati con l'audio.
+
+## Workflow dev (container Kiri, `--network host` per il bug NAT del bridge)
+
+    # host (PowerShell)
+    kiri run --rm -it --name polydev --network host python:3 bash
+    # container: device flow GitHub → export TOKEN=..., poi
+    cd /app
+    git remote add origin https://x-access-token:$TOKEN@github.com/MicheleCaporrino/poly-trainer.git
+    git add -A && git commit -m "..." && git push
+
+Push SEMPRE prima di `exit`: il container è effimero, il token muore con lui.
+
+## Progress
+
+- [x] **v0.1** — motore poliritmi (10 preset), visual dots, piano numpad con ottave mobili, BPM live
+
+## Roadmap
+
+- [ ] **v0.2** — modalità tap: suona il ritmo A in tempo, misura scarto in ms e score
+- [ ] **v0.3** — accent control: scegliere quale voce tiene l'accento
+- [ ] **v0.4** — ear training: ascolta un poliritmo cieco e indovinalo
+- [ ] **v0.5** — progressi persistenti (localStorage) + statistiche

@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Poly Trainer</title>
+<style>
+  :root{--bg:#0f1115;--fg:#e6e6e6;--hi:#4fc3f7;--lo:#ffb74d}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--fg);font-family:system-ui,sans-serif;
+       display:flex;flex-direction:column;align-items:center;justify-content:center;
+       min-height:100vh;gap:22px;user-select:none}
+  h1{font-size:1rem;font-weight:600;letter-spacing:.25em;text-transform:uppercase;opacity:.6}
+  #ratio{font-size:4.2rem;font-weight:700;font-variant-numeric:tabular-nums}
+  #ratio .hi{color:var(--hi)} #ratio .lo{color:var(--lo)}
+  #bpm{font-size:1.1rem;opacity:.8}
+  .row{display:flex;gap:14px;align-items:center;height:40px}
+  .dot{width:18px;height:18px;border-radius:50%;background:#2a2e38;transition:transform .08s,background .08s}
+  .dot.hi.on{background:var(--hi);transform:scale(1.6);box-shadow:0 0 12px var(--hi)}
+  .dot.lo.on{background:var(--lo);transform:scale(1.6);box-shadow:0 0 12px var(--lo)}
+  #octave{font-size:.9rem;opacity:.7}
+  button{background:#1c2029;color:var(--fg);border:1px solid #333;border-radius:8px;
+         padding:8px 18px;font-size:1rem;cursor:pointer}
+  button:hover{border-color:var(--hi)}
+  #help{font-size:.78rem;opacity:.55;line-height:1.8;text-align:center;max-width:560px}
+  kbd{background:#1c2029;border:1px solid #333;border-radius:4px;padding:1px 6px;font-family:inherit}
+</style>
+</head>
+<body>
+<h1>Poly Trainer</h1>
+<div id="ratio"></div>
+<div id="bpm"></div>
+<div class="row" id="rowHi"></div>
+<div class="row" id="rowLo"></div>
+<div id="octave"></div>
+<button id="toggle">▶ Play (Space)</button>
+<div id="help">
+  <kbd>Ctrl</kbd>+<kbd>←</kbd>/<kbd>→</kbd> cambia poliritmo · <kbd>↑</kbd>/<kbd>↓</kbd> BPM ·
+  <kbd>Space</kbd> play/stop<br>
+  <kbd>Numpad 1-9</kbd> note scala di Do · <kbd>Numpad 0</kbd> mi acuto ·
+  <kbd>Numpad +</kbd>/<kbd>−</kbd> ottava (NumLock ON)
+</div>
+<script>
+const PRESETS=[[3,2],[4,3],[5,2],[5,3],[5,4],[7,3],[7,4],[9,8],[8,7],[11,7]];
+let pi=0,bpm=60,playing=false,ctx=null,schedTimer=null,nextBar=0,octave=4;
+const vis=[],LOOKAHEAD=0.12,TICK=25;
+const $=id=>document.getElementById(id);
+
+function ensureCtx(){
+  if(!ctx)ctx=new(window.AudioContext||window.webkitAudioContext)();
+  if(ctx.state==='suspended')ctx.resume();
+}
+function blip(t,freq,vol,dur=0.09,type='sine'){
+  const o=ctx.createOscillator(),g=ctx.createGain();
+  o.type=type;o.frequency.value=freq;
+  g.gain.setValueAtTime(0,t);
+  g.gain.linearRampToValueAtTime(vol,t+0.005);
+  g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+  o.connect(g).connect(ctx.destination);
+  o.start(t);o.stop(t+dur+0.02);
+}
+function scheduleBar(barStart){
+  const[a,b]=PRESETS[pi],barLen=b*60/bpm,ev=[];
+  for(let i=0;i<a;i++){const t=barStart+i*barLen/a;blip(t,880,0.45);ev.push({t,row:'hi',idx:i});}
+  for(let i=0;i<b;i++){const t=barStart+i*barLen/b;blip(t,440,0.55);ev.push({t,row:'lo',idx:i});}
+  ev.sort((x,y)=>x.t-y.t);vis.push(...ev);
+  return barStart+barLen;
+}
+function scheduler(){while(nextBar<ctx.currentTime+LOOKAHEAD)nextBar=scheduleBar(nextBar);}
+function raf(){
+  if(ctx){const now=ctx.currentTime+0.02;
+    while(vis.length&&vis[0].t<=now){const v=vis.shift();flash(v.row,v.idx);}}
+  requestAnimationFrame(raf);
+}
+requestAnimationFrame(raf);
+function flash(row,idx){
+  const dot=$(row==='hi'?'rowHi':'rowLo').children[idx];
+  if(!dot)return;
+  dot.classList.add('on');
+  setTimeout(()=>dot.classList.remove('on'),120);
+}
+function buildRows(){
+  const[a,b]=PRESETS[pi];
+  const mk=(n,cls,el)=>{el.innerHTML='';for(let i=0;i<n;i++){
+    const d=document.createElement('div');d.className='dot '+cls;el.appendChild(d);}};
+  mk(a,'hi',$('rowHi'));mk(b,'lo',$('rowLo'));
+  $('ratio').innerHTML='<span class="hi">'+a+'</span>:<span class="lo">'+b+'</span>';
+}
+function updBpm(){$('bpm').textContent=bpm+' BPM';}
+function updOct(){$('octave').textContent='Ottava: '+octave;}
+function toggle(){
+  ensureCtx();
+  playing=!playing;
+  $('toggle').textContent=playing?'⏸ Stop (Space)':'▶ Play (Space)';
+  if(playing){nextBar=ctx.currentTime+0.1;schedTimer=setInterval(scheduler,TICK);}
+  else{clearInterval(schedTimer);vis.length=0;
+    document.querySelectorAll('.dot.on').forEach(d=>d.classList.remove('on'));}
+}
+$('toggle').addEventListener('click',()=>{toggle();$('toggle').blur();});
+
+// piano numpad: scala maggiore di Do, 1..9 = do..re(ottava+), 0 = mi(ottava+)
+const SCALE=[0,2,4,5,7,9,11,12,14,16];
+const noteFreq=s=>440*Math.pow(2,(12*(octave+1)+s-69)/12);
+function piano(s){
+  ensureCtx();const t=ctx.currentTime;
+  const o=ctx.createOscillator(),g=ctx.createGain();
+  o.type='triangle';o.frequency.value=noteFreq(s);
+  g.gain.setValueAtTime(0.35,t);
+  g.gain.exponentialRampToValueAtTime(0.0001,t+0.5);
+  o.connect(g).connect(ctx.destination);o.start(t);o.stop(t+0.55);
+}
+document.addEventListener('keydown',e=>{
+  if(e.ctrlKey&&e.code==='ArrowRight'){pi=(pi+1)%PRESETS.length;buildRows();e.preventDefault();return;}
+  if(e.ctrlKey&&e.code==='ArrowLeft'){pi=(pi-1+PRESETS.length)%PRESETS.length;buildRows();e.preventDefault();return;}
+  if(e.code==='ArrowUp'){bpm=Math.min(220,bpm+5);updBpm();e.preventDefault();return;}
+  if(e.code==='ArrowDown'){bpm=Math.max(20,bpm-5);updBpm();e.preventDefault();return;}
+  if(e.code==='Space'&&!e.repeat){toggle();e.preventDefault();return;}
+  if(e.code==='NumpadAdd'){octave=Math.min(7,octave+1);updOct();return;}
+  if(e.code==='NumpadSubtract'){octave=Math.max(1,octave-1);updOct();return;}
+  const m=e.code.match(/^Numpad(\d)$/);
+  if(m){const d=+m[1];piano(SCALE[d===0?9:d-1]);}
+});
+buildRows();updBpm();updOct();
+</script>
+</body>
+</html>
